@@ -58,7 +58,14 @@ def verify_asset_checksums() -> None:
 
 def cargo_metadata(*extra_args: str) -> dict:
     cmd = ["cargo", "metadata", "--locked", "--offline", "--format-version", "1", *extra_args]
-    proc = subprocess.run(cmd, cwd=ROOT, check=True, capture_output=True, text=True)
+    proc = subprocess.run(
+        cmd,
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
     return json.loads(proc.stdout)
 
 

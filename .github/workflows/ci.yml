@@ -64,7 +64,7 @@ jobs:
         include:
           - label: Apple Silicon
             pkg_label: macos-aarch64
-            runner: macos-15
+            runner: macos-latest
             target: aarch64-apple-darwin
           - label: Intel x86_64
             pkg_label: macos-x86_64

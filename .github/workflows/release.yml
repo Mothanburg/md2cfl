@@ -33,7 +33,7 @@ jobs:
             no_default_features: true
             glibc_sysroot: false
           - label: macos-aarch64
-            runner: macos-15
+            runner: macos-latest
             target: aarch64-apple-darwin
             archive: tar.gz
             python: python3

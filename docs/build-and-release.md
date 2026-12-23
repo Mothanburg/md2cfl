@@ -15,7 +15,7 @@
 Tagging `v*` triggers `.github/workflows/release.yml`, which natively builds, verifies, smoke-tests (`scripts/smoke-test.py`), and packages (`scripts/package-target.py`) all five targets:
 - `md2cfl-<version>-linux-x86_64-gnu.tar.gz` (`ubuntu-latest`, 13 engines, glibc <= 2.31)
 - `md2cfl-<version>-linux-x86_64-musl.tar.gz` (`ubuntu-latest`, 9 engines, static ELF)
-- `md2cfl-<version>-macos-aarch64.tar.gz` (`macos-15`, 13 engines, macOS >= 11.0)
+- `md2cfl-<version>-macos-aarch64.tar.gz` (`macos-latest`, 13 engines, macOS >= 11.0)
 - `md2cfl-<version>-macos-x86_64.tar.gz` (`macos-15-intel`, 13 engines, macOS >= 11.0)
 - `md2cfl-<version>-windows-x86_64-msvc.zip` (`windows-latest`, 13 engines, static CRT)
 - Unified `SHA256SUMS`
