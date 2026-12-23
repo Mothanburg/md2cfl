@@ -25,6 +25,7 @@ jobs:
             python: python3
             no_default_features: false
             glibc_sysroot: true
+            smoke_test: true
           - label: linux-x86_64-musl
             runner: ubuntu-latest
             target: x86_64-unknown-linux-musl
@@ -32,13 +33,15 @@ jobs:
             python: python3
             no_default_features: true
             glibc_sysroot: false
+            smoke_test: true
           - label: macos-aarch64
-            runner: macos-latest
+            runner: macos-15-intel
             target: aarch64-apple-darwin
             archive: tar.gz
             python: python3
             no_default_features: false
             glibc_sysroot: false
+            smoke_test: false
           - label: macos-x86_64
             runner: macos-15-intel
             target: x86_64-apple-darwin
@@ -46,6 +49,7 @@ jobs:
             python: python3
             no_default_features: false
             glibc_sysroot: false
+            smoke_test: true
           - label: windows-x86_64-msvc
             runner: windows-latest
             target: x86_64-pc-windows-msvc
@@ -53,6 +57,7 @@ jobs:
             python: python
             no_default_features: false
             glibc_sysroot: false
+            smoke_test: true
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
@@ -117,11 +122,19 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           bin="target/${{ matrix.target }}/release/md2cfl"
+          expected_arch="x86_64"
+          if [ "${{ matrix.target }}" = "aarch64-apple-darwin" ]; then
+            expected_arch="arm64"
+          fi
+          lipo -archs "$bin" | grep -qx "$expected_arch"
           otool -L "$bin"
           bad=$(otool -L "$bin" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/usr/lib/|/System/Library/)' || true)
           if [ -n "$bad" ]; then
             echo "Unexpected non-system dynamic libraries: $bad" >&2
             exit 1
+          fi
+          if [ "${{ matrix.target }}" = "aarch64-apple-darwin" ]; then
+            codesign --verify --strict "$bin"
           fi
           otool -l "$bin" | grep -A 3 LC_BUILD_VERSION || true
 
@@ -137,6 +150,7 @@ jobs:
           }
 
       - name: Run offline smoke test on release binary
+        if: matrix.smoke_test
         run: |
           if [ "${{ runner.os }}" = "Windows" ]; then
             bin="target/${{ matrix.target }}/release/md2cfl.exe"

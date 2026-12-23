@@ -25,7 +25,7 @@ Designed for humans, CI/CD pipelines, air-gapped environments, and **AI Coding A
 
 ### Key Highlights
 
-- **Truly standalone across Linux, macOS, and Windows**: Prebuilt single binaries for Linux x86_64 (GNU 13 engines glibc >= 2.31, plus `musl` 9 engines static), macOS (Apple Silicon & Intel, 13 engines, macOS >= 11.0), and Windows x86_64 (MSVC static CRT, 13 engines, no VC++ Redistributable required).
+- **Truly standalone across Linux, macOS, and Windows**: Prebuilt single binaries for Linux x86_64 (GNU 13 engines glibc >= 2.31, plus `musl` 9 engines static), macOS (Apple Silicon M-series & Intel, 13 engines, macOS >= 11.0), and Windows x86_64 (MSVC static CRT, 13 engines, no VC++ Redistributable required).
 - **Deterministic & verified**: Validated against all **652 CommonMark 0.31.2** and **677 GFM 0.29-gfm** upstream examples (`./scripts/test-specs.sh`).
 - **Safe by default**:
   - Isolated render worker subprocesses (cleared env, private tempdir, detached stdout/stderr, 120s hard timeout).
@@ -46,7 +46,7 @@ Download `SHA256SUMS` and your platform archive from [GitHub Releases](https://g
 | :--- | :--- | :---: | :--- |
 | **Linux x86_64 (GNU)** | `md2cfl-<version>-linux-x86_64-gnu.tar.gz` | 13 | glibc >= 2.31 |
 | **Linux x86_64 (musl)** | `md2cfl-<version>-linux-x86_64-musl.tar.gz` | 9 | Zero dynamic libraries (containers / distroless) |
-| **macOS Apple Silicon** | `md2cfl-<version>-macos-aarch64.tar.gz` | 13 | macOS 11+ (system libraries only) |
+| **macOS Apple Silicon** | `md2cfl-<version>-macos-aarch64.tar.gz` | 13 | macOS 11+ (M-series, system libraries only) |
 | **macOS Intel** | `md2cfl-<version>-macos-x86_64.tar.gz` | 13 | macOS 11+ (system libraries only) |
 | **Windows x86_64** | `md2cfl-<version>-windows-x86_64-msvc.zip` | 13 | Windows 10/11 (static CRT, no VC++ Redistributable needed) |
 

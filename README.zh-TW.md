@@ -27,7 +27,7 @@
 
 ### 核心特色
 
-- **Linux / macOS / Windows 真正開箱即用**：提供 Linux x86_64（GNU 13 引擎 glibc >= 2.31 與 `musl` 9 引擎純靜態版）、macOS（Apple Silicon 與 Intel，13 引擎，macOS 11+）及 Windows x86_64（MSVC 靜態 CRT，13 引擎，免裝 VC++ 執行階段）預編譯單一檔案。
+- **Linux / macOS / Windows 真正開箱即用**：提供 Linux x86_64（GNU 13 引擎 glibc >= 2.31 與 `musl` 9 引擎純靜態版）、macOS（Apple Silicon M 系列與 Intel，13 引擎，macOS 11+）及 Windows x86_64（MSVC 靜態 CRT，13 引擎，免裝 VC++ 執行階段）預編譯單一檔案。
 - **官方規範全量驗證**：完整通過 **652 筆 CommonMark 0.31.2** 與 **677 筆 GFM 0.29-gfm** 官方語料結構驗證（`./scripts/test-specs.sh`）。
 - **預設安全縱深防禦**：
   - 每組唯一圖表／公式皆在隔離子行程中繪製（清除環境變數、私有暫存目錄、分離 stdout/stderr、120 秒逾時強制終止）。
@@ -48,7 +48,7 @@
 | :--- | :--- | :---: | :--- |
 | **Linux x86_64 (GNU)** | `md2cfl-<version>-linux-x86_64-gnu.tar.gz` | 13 | glibc >= 2.31 |
 | **Linux x86_64 (musl)** | `md2cfl-<version>-linux-x86_64-musl.tar.gz` | 9 | 零動態函式庫相依（精簡／distroless 容器） |
-| **macOS Apple Silicon** | `md2cfl-<version>-macos-aarch64.tar.gz` | 13 | macOS 11+（僅相依系統函式庫） |
+| **macOS Apple Silicon** | `md2cfl-<version>-macos-aarch64.tar.gz` | 13 | macOS 11+（M 系列晶片，僅相依系統函式庫） |
 | **macOS Intel** | `md2cfl-<version>-macos-x86_64.tar.gz` | 13 | macOS 11+（僅相依系統函式庫） |
 | **Windows x86_64** | `md2cfl-<version>-windows-x86_64-msvc.zip` | 13 | Windows 10/11（靜態連結 CRT，無須 VC++ 執行階段） |
 

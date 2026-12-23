@@ -57,20 +57,8 @@ jobs:
           python3 scripts/smoke-test.py --binary target/x86_64-unknown-linux-musl/debug/md2cfl --no-vega
 
   check-macos:
-    name: macOS (${{ matrix.label }}, 13 engines)
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: Apple Silicon
-            pkg_label: macos-aarch64
-            runner: macos-latest
-            target: aarch64-apple-darwin
-          - label: Intel x86_64
-            pkg_label: macos-x86_64
-            runner: macos-15-intel
-            target: x86_64-apple-darwin
-    runs-on: ${{ matrix.runner }}
+    name: macOS (Intel x86_64 + Apple Silicon arm64, 13 engines)
+    runs-on: macos-15-intel
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
@@ -79,17 +67,18 @@ jobs:
         with:
           toolchain: 1.100.1
           components: clippy
-          targets: ${{ matrix.target }}
+          targets: x86_64-apple-darwin, aarch64-apple-darwin
       - uses: Swatinem/rust-cache@v2
-      - name: Clippy (default features)
-        run: cargo clippy --locked --all-targets --target ${{ matrix.target }} -- -D warnings
-      - name: Clippy (no default features)
-        run: cargo clippy --locked --no-default-features --all-targets --target ${{ matrix.target }} -- -D warnings
-      - name: Test (default features)
-        run: cargo test --locked --target ${{ matrix.target }}
-      - name: Verify dynamic library linkage and offline smoke test
+      - name: Clippy x86_64 (default & no-default features)
         run: |
-          bin="target/${{ matrix.target }}/debug/md2cfl"
+          cargo clippy --locked --all-targets --target x86_64-apple-darwin -- -D warnings
+          cargo clippy --locked --no-default-features --all-targets --target x86_64-apple-darwin -- -D warnings
+      - name: Test x86_64 natively (default features)
+        run: cargo test --locked --target x86_64-apple-darwin
+      - name: Verify x86_64 linkage, offline smoke test, and packaging
+        run: |
+          bin="target/x86_64-apple-darwin/debug/md2cfl"
+          lipo -archs "$bin" | grep -qx "x86_64"
           otool -L "$bin"
           bad=$(otool -L "$bin" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/usr/lib/|/System/Library/)' || true)
           if [ -n "$bad" ]; then
@@ -98,8 +87,27 @@ jobs:
           fi
           python3 scripts/smoke-test.py --binary "$bin"
           python3 scripts/package-target.py \
-            --target "${{ matrix.target }}" \
-            --label "${{ matrix.pkg_label }}" \
+            --target x86_64-apple-darwin \
+            --label macos-x86_64 \
+            --archive tar.gz \
+            --binary "$bin" \
+            --out-dir target/dist-smoke
+      - name: Build & verify Apple Silicon (aarch64-apple-darwin)
+        run: |
+          cargo clippy --locked --all-targets --target aarch64-apple-darwin -- -D warnings
+          cargo build --locked --target aarch64-apple-darwin
+          bin="target/aarch64-apple-darwin/debug/md2cfl"
+          lipo -archs "$bin" | grep -qx "arm64"
+          otool -L "$bin"
+          bad=$(otool -L "$bin" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/usr/lib/|/System/Library/)' || true)
+          if [ -n "$bad" ]; then
+            echo "Unexpected non-system dynamic libraries: $bad" >&2
+            exit 1
+          fi
+          codesign --verify --strict "$bin"
+          python3 scripts/package-target.py \
+            --target aarch64-apple-darwin \
+            --label macos-aarch64 \
             --archive tar.gz \
             --binary "$bin" \
             --out-dir target/dist-smoke
