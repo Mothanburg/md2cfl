@@ -10,6 +10,7 @@ Guidance for AI coding agents and contributors working in the `md2cfl` repositor
 
 ## Architecture Map
 
+- `build.rs` — Sets an 8 MiB main thread stack on Windows binaries/tests to match Linux and macOS.
 - `src/main.rs` & `src/lib.rs` — Binary entry point, worker dispatch (`MD2CFL_WORKER=1 --__render`), and top-level pipeline.
 - `src/cli.rs` & `src/config.rs` — English-only `clap` CLI (`convert`, `check`, `engines`), `MD2CFL_*` env vars, and zero-dependency `md2cfl.toml` loader.
 - `src/diagnostics.rs` — Versioned JSON (`schemas/report.v1.schema.json`) and plain-text diagnostics.
@@ -43,5 +44,6 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo clippy --locked --no-default-features --all-targets -- -D warnings
 cargo test --locked
 cargo test --locked --no-default-features --target x86_64-unknown-linux-musl
+python3 scripts/smoke-test.py --binary target/debug/md2cfl
 ./scripts/test-specs.sh
 ```

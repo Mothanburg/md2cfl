@@ -75,7 +75,7 @@ pub fn help() -> String {
     );
     if !VEGA {
         text.push_str(&format!(
-            "\nUnavailable renderers: {}\nUse the GNU build (compiled with the `vega` feature) for full engine support.",
+            "\nUnavailable renderers: {}\nUse a full build (compiled with the `vega` feature) for complete engine support.",
             list(false)
         ));
     }

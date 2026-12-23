@@ -126,9 +126,13 @@ pub fn run(kind: &str, source: &str, theme: &str, scale: u32) -> Result<Rendered
         scale,
     };
     serde_json::to_writer(File::create(&path).map_err(failure)?, &request).map_err(failure)?;
-    let mut child = Command::new(std::env::current_exe().map_err(failure)?)
-        .env_clear()
-        .env("MD2CFL_WORKER", "1")
+    let mut cmd = Command::new(std::env::current_exe().map_err(failure)?);
+    cmd.env_clear().env("MD2CFL_WORKER", "1");
+    #[cfg(windows)]
+    if let Some(root) = std::env::var_os("SYSTEMROOT") {
+        cmd.env("SYSTEMROOT", root);
+    }
+    let mut child = cmd
         .current_dir(area.path())
         .arg("--__render")
         .stdin(File::open(path).map_err(failure)?)
@@ -162,19 +166,51 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "helper subprocess invoked by timeout_reaps_and_abnormal_exit_is_reported"]
+    fn helper_sleep() {
+        std::thread::sleep(Duration::from_secs(20));
+    }
+
+    #[test]
+    #[ignore = "helper subprocess invoked by timeout_reaps_and_abnormal_exit_is_reported"]
+    fn helper_fail() {
+        std::process::exit(1);
+    }
+
+    #[test]
     fn timeout_reaps_and_abnormal_exit_is_reported() {
-        let mut slow = Command::new("sleep").arg("20").spawn().unwrap();
-        assert_eq!(
-            wait(&mut slow, Duration::from_millis(10)).unwrap_err().code,
-            "RENDER_TIMEOUT"
-        );
-        assert!(slow.try_wait().unwrap().is_some());
-        let mut crash = Command::new("sh")
-            .args(["-c", "kill -TERM $$"])
+        let exe = std::env::current_exe().unwrap();
+        let mut slow = Command::new(&exe)
+            .args([
+                "--exact",
+                "render::worker::tests::helper_sleep",
+                "--ignored",
+                "--nocapture",
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .spawn()
             .unwrap();
         assert_eq!(
-            wait(&mut crash, Duration::from_secs(2)).unwrap_err().code,
+            wait(&mut slow, Duration::from_millis(100))
+                .unwrap_err()
+                .code,
+            "RENDER_TIMEOUT"
+        );
+        assert!(slow.try_wait().unwrap().is_some());
+        let mut crash = Command::new(&exe)
+            .args([
+                "--exact",
+                "render::worker::tests::helper_fail",
+                "--ignored",
+                "--nocapture",
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        assert_eq!(
+            wait(&mut crash, Duration::from_secs(5)).unwrap_err().code,
             "RENDER_FAILED"
         );
     }

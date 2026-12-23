@@ -21,7 +21,7 @@ Use `md2cfl` whenever a user asks to convert, validate, or prepare a Markdown do
 md2cfl engines --json
 ```
 
-Check `engines[].available`. If `vega`, `vega-lite`, `geojson`, or `topojson` are `false`, you are running the `musl` static build (9 engines); use the GNU build if those 4 chart types are needed.
+Check `engines[].available`. If `vega`, `vega-lite`, `geojson`, or `topojson` are `false`, you are running a build compiled without the `vega` feature (such as the Linux `musl` static build with 9 engines); switch to a full build (Linux GNU, macOS, or Windows) if those 4 chart types are needed.
 
 ### 2. Validate Markdown and self-heal diagnostics
 
@@ -45,7 +45,7 @@ Inspect `status` and `diagnostics[]` in the v1 JSON report:
   - `ASSET_NOT_FOUND`: fix missing relative image/attachment paths.
   - `ASSET_OUTSIDE_ROOT`: move referenced files inside the document directory, or pass `--allow-outside-root` only if the user explicitly intends to attach files outside the directory.
   - `EXTERNAL_RESOURCE_BLOCKED`: replace remote/file imports in diagrams with inline data; for remote images, keep default `--remote-images keep` or pass `--allow-private-net` only for trusted internal hosts.
-  - `RENDERER_UNAVAILABLE`: switch to the GNU binary or rewrite the diagram using an available engine.
+  - `RENDERER_UNAVAILABLE`: switch to a full build (compiled with the `vega` feature) or rewrite the diagram using an available engine.
 
 Repeat `md2cfl check --json` until `status == "success"`.
 

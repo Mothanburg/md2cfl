@@ -55,15 +55,22 @@ fn compare(expected: &str, actual: String) -> Value {
     json!({"exact":false,"dom":dom,"actual":actual})
 }
 
+fn run_isolated(bin: &Path, dir: &Path, args: &[&str]) -> std::process::Output {
+    let mut cmd = Command::new(bin);
+    cmd.current_dir(dir).env_clear().args(args);
+    #[cfg(windows)]
+    for var in ["SYSTEMROOT", "TEMP", "TMP"] {
+        if let Some(val) = std::env::var_os(var) {
+            cmd.env(var, val);
+        }
+    }
+    cmd.output().unwrap()
+}
+
 fn run_cli(bin: &Path, dir: &Path, case: &Case) -> Value {
     fs::create_dir(dir).unwrap();
     fs::write(dir.join("input.md"), &case.markdown).unwrap();
-    let out = Command::new(bin)
-        .current_dir(dir)
-        .env_clear()
-        .args(["convert", "input.md", "--json"])
-        .output()
-        .unwrap();
+    let out = run_isolated(bin, dir, &["convert", "input.md", "--json"]);
     let report: Value = serde_json::from_slice(&out.stdout).unwrap_or(Value::Null);
     let page = dir.join("input.confluence");
     let xhtml = fs::read_to_string(page.join("page.storage.xhtml")).unwrap_or_default();
@@ -80,12 +87,11 @@ fn run_cli(bin: &Path, dir: &Path, case: &Case) -> Value {
     });
     // Use a fresh destination so a rejected publication cannot pass by
     // leaving the ordinary run's output in place.
-    let strict = Command::new(bin)
-        .current_dir(dir)
-        .env_clear()
-        .args(["convert", "input.md", "--strict", "--json", "-o", "strict"])
-        .output()
-        .unwrap();
+    let strict = run_isolated(
+        bin,
+        dir,
+        &["convert", "input.md", "--strict", "--json", "-o", "strict"],
+    );
     let second: Value = serde_json::from_slice(&strict.stdout).unwrap_or(Value::Null);
     let strict_ok = second["diagnostics"] == report["diagnostics"]
         && if report["summary"]["warnings"] == 0 {
@@ -153,7 +159,10 @@ fn audit(name: &str, cases: Vec<Case>, expected_count: usize, bin: &Path) -> Val
 #[ignore = "downloads are explicit; run scripts/test-specs.sh"]
 fn upstream_examples() {
     let path = Path::new("target/specs");
-    let bin = Path::new("target/debug/md2cfl").canonicalize().unwrap();
+    let bin = Path::new("target/debug")
+        .join(format!("md2cfl{}", std::env::consts::EXE_SUFFIX))
+        .canonicalize()
+        .unwrap();
     let commonmark: Vec<Case> =
         serde_json::from_slice(&fs::read(path.join("commonmark.json")).unwrap()).unwrap();
     let gfm = gfm_examples(&fs::read_to_string(path.join("gfm.html")).unwrap());

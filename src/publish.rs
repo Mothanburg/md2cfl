@@ -63,6 +63,35 @@ fn safe_path(name: &str) -> bool {
     })
 }
 
+fn join_rel(root: &Path, rel: &str) -> PathBuf {
+    rel.split('/')
+        .fold(root.to_path_buf(), |p, seg| p.join(seg))
+}
+
+#[cfg(unix)]
+fn lock_parent(dir: &Path) -> Result<File, Issue> {
+    let parent = File::open(dir)?;
+    parent.lock().map_err(failed)?;
+    Ok(parent)
+}
+
+#[cfg(not(unix))]
+fn lock_parent(dir: &Path) -> Result<File, Issue> {
+    let key = dir.canonicalize()?.to_string_lossy().to_lowercase();
+    let lock_path = std::env::temp_dir().join(format!(
+        "md2cfl-lock-{}.lock",
+        &digest(key.as_bytes())[..16]
+    ));
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(lock_path)?;
+    file.lock().map_err(failed)?;
+    Ok(file)
+}
+
 fn reject_symlink(p: &Path) -> Result<(), Issue> {
     match p.symlink_metadata() {
         Ok(m) if m.is_symlink() => Err(conflict(p)),
@@ -88,7 +117,7 @@ fn verify(root: &Path, source: &Path) -> Result<Manifest, Issue> {
         if !safe_path(file) || hash.len() != 64 || !hash.bytes().all(|c| c.is_ascii_hexdigit()) {
             return Err(invalid(file));
         }
-        let p = root.join(file);
+        let p = join_rel(root, file);
         reject_symlink(&p)?;
         if !p.is_file() || digest(&fs::read(&p)?) != *hash {
             return Err(conflict(&p));
@@ -142,22 +171,25 @@ pub fn publish(
     } else {
         input.canonicalize()?
     };
-    let stage = if let Some(out) = destination {
-        if out.file_name().is_none() || out.components().any(|c| matches!(c, Component::ParentDir))
-        {
+    let (stage, resolved_out) = if let Some(out) = destination {
+        let Some(file_name) = out.file_name() else {
+            return Err(conflict(out));
+        };
+        if out.components().any(|c| matches!(c, Component::ParentDir)) {
             return Err(conflict(out));
         }
-        for p in out.ancestors().filter(|p| !p.as_os_str().is_empty()) {
-            reject_symlink(p)?;
-        }
+        reject_symlink(out)?;
         let parent = out
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
         fs::create_dir_all(parent)?;
-        tempfile::tempdir_in(parent)?
+        let parent = parent.canonicalize()?;
+        let out = parent.join(file_name);
+        reject_symlink(&out)?;
+        (tempfile::tempdir_in(&parent)?, Some((parent, out)))
     } else {
-        tempfile::tempdir()?
+        (tempfile::tempdir()?, None)
     };
     let new = stage.path().join("new");
     prepare(&new)?;
@@ -172,7 +204,7 @@ pub fn publish(
         if !safe_path(name) {
             return Err(invalid(name));
         }
-        fs::write(new.join(name), data)?;
+        fs::write(join_rel(&new, name), data)?;
         manifest.files.insert(name.clone(), digest(data));
     }
     fs::write(
@@ -182,25 +214,19 @@ pub fn publish(
     if verify(&new, &source)? != manifest {
         return Err(invalid("staged file verification failed"));
     }
-    let Some(out) = destination else {
+    let Some((parent, out)) = resolved_out else {
         return Ok(());
     };
     // Serialize the sub-millisecond directory swap on the parent directory so
     // concurrent runs targeting sibling outputs wait briefly instead of failing.
-    let parent = File::open(
-        stage
-            .path()
-            .parent()
-            .expect("staged tempdir must have a parent"),
-    )?;
-    parent.lock().map_err(failed)?;
-    reject_symlink(out)?;
+    let _lock = lock_parent(&parent)?;
+    reject_symlink(&out)?;
     if !out.try_exists()? {
-        fs::rename(&new, out)?;
+        fs::rename(&new, &out)?;
         return Ok(());
     }
     if !out.is_dir() {
-        return Err(conflict(out));
+        return Err(conflict(&out));
     }
     for dir in FOLDERS {
         let p = out.join(dir);
@@ -212,14 +238,14 @@ pub fn publish(
     let old_path = out.join(MANIFEST);
     reject_symlink(&old_path)?;
     let mut old = if old_path.try_exists()? {
-        let mut files = verify(out, &source)?.files;
+        let mut files = verify(&out, &source)?.files;
         files.insert(MANIFEST.into(), digest(&fs::read(&old_path)?));
         files
     } else {
         BTreeMap::new()
     };
     for name in files.keys() {
-        let p = out.join(name);
+        let p = join_rel(&out, name);
         reject_symlink(&p)?;
         if !old.contains_key(name) && p.try_exists()? {
             return Err(conflict(&p));
@@ -229,7 +255,7 @@ pub fn publish(
     prepare(&backup)?;
     let mut install: Vec<_> = manifest.files.into_keys().collect();
     install.push(MANIFEST.into());
-    let result = replace(out, &new, &backup, &mut old, &install);
+    let result = replace(&out, &new, &backup, &mut old, &install);
     if let Err((issue, true)) = result {
         let path = stage.keep();
         return Err(failed(format!(
@@ -262,8 +288,8 @@ fn replace(
             }
         }
         for (name, hash) in old.iter() {
-            let path = out.join(name);
-            let saved = backup.join(name);
+            let path = join_rel(out, name);
+            let saved = join_rel(backup, name);
             fs::rename(&path, &saved)?;
             moved.push(name);
             if digest(&fs::read(saved)?) != *hash {
@@ -271,7 +297,7 @@ fn replace(
             }
         }
         for name in install {
-            fs::hard_link(new.join(name), out.join(name))?;
+            fs::hard_link(join_rel(new, name), join_rel(out, name))?;
             installed.push(name);
         }
         Ok(())
@@ -279,10 +305,10 @@ fn replace(
     if let Err(issue) = result {
         let mut incomplete = false;
         for name in installed.iter().rev() {
-            incomplete |= fs::remove_file(out.join(name)).is_err();
+            incomplete |= fs::remove_file(join_rel(out, name)).is_err();
         }
         for name in moved.iter().rev() {
-            incomplete |= fs::hard_link(backup.join(name), out.join(name)).is_err();
+            incomplete |= fs::hard_link(join_rel(backup, name), join_rel(out, name)).is_err();
         }
         for dir in created {
             incomplete |= fs::remove_dir(dir).is_err();
@@ -305,10 +331,10 @@ mod tests {
         }
         let mut old = BTreeMap::new();
         for name in [PAGE, MANIFEST, "originals/old.svg", "attachments/old.png"] {
-            fs::write(out.join(name), name).unwrap();
+            fs::write(join_rel(&out, name), name).unwrap();
             old.insert(name.to_owned(), digest(name.as_bytes()));
         }
-        fs::write(new.join(PAGE), "changed").unwrap();
+        fs::write(join_rel(&new, PAGE), "changed").unwrap();
         let (_, incomplete) = replace(
             &out,
             &new,
@@ -319,7 +345,33 @@ mod tests {
         .unwrap_err();
         assert!(!incomplete);
         for name in old.keys() {
-            assert_eq!(fs::read_to_string(out.join(name)).unwrap(), *name);
+            assert_eq!(fs::read_to_string(join_rel(&out, name)).unwrap(), *name);
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn allows_symlinked_parent_dir_while_rejecting_symlinked_output() {
+        let root = tempfile::tempdir().unwrap();
+        let real_parent = root.path().join("real");
+        fs::create_dir(&real_parent).unwrap();
+        let parent_link = root.path().join("var_like");
+        std::os::unix::fs::symlink(&real_parent, &parent_link).unwrap();
+
+        let input = root.path().join("doc.md");
+        fs::write(&input, "# hi").unwrap();
+        let mut files = BTreeMap::new();
+        files.insert(PAGE.into(), b"<p>hi</p>".to_vec());
+
+        // Publishing through a symlinked parent (such as /var or /tmp on macOS) succeeds.
+        let out_under_link = parent_link.join("doc.confluence");
+        publish(&input, Some(&out_under_link), &files).unwrap();
+        assert!(real_parent.join("doc.confluence").join(PAGE).is_file());
+
+        // Publishing directly to a symlink target is still rejected.
+        let direct_link = root.path().join("direct_link");
+        std::os::unix::fs::symlink(real_parent.join("doc.confluence"), &direct_link).unwrap();
+        let err = publish(&input, Some(&direct_link), &files).unwrap_err();
+        assert_eq!(err.code, "OUTPUT_CONFLICT");
     }
 }

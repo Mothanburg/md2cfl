@@ -25,7 +25,7 @@ Designed for humans, CI/CD pipelines, air-gapped environments, and **AI Coding A
 
 ### Key Highlights
 
-- **Truly standalone on Linux x86_64**: Shipped as a GNU full build (13 engines, glibc >= 2.31) and a `musl` fully static build (9 engines, zero dynamic dependencies).
+- **Truly standalone across Linux, macOS, and Windows**: Prebuilt single binaries for Linux x86_64 (GNU 13 engines glibc >= 2.31, plus `musl` 9 engines static), macOS (Apple Silicon & Intel, 13 engines, macOS >= 11.0), and Windows x86_64 (MSVC static CRT, 13 engines, no VC++ Redistributable required).
 - **Deterministic & verified**: Validated against all **652 CommonMark 0.31.2** and **677 GFM 0.29-gfm** upstream examples (`./scripts/test-specs.sh`).
 - **Safe by default**:
   - Isolated render worker subprocesses (cleared env, private tempdir, detached stdout/stderr, 120s hard timeout).
@@ -38,18 +38,40 @@ Designed for humans, CI/CD pipelines, air-gapped environments, and **AI Coding A
 
 ## Quick Start
 
-### 1. Download a Release Archive (Linux x86_64)
+### 1. Download a Release Archive (Linux / macOS / Windows)
 
-Download `SHA256SUMS` and your preferred archive from [GitHub Releases](https://github.com/Mothanburg/md2cfl/releases):
-- **GNU build (`md2cfl-<version>-linux-x86_64-gnu.tar.gz`)**: Requires glibc >= 2.31, includes all **13 renderers**.
-- **musl static build (`md2cfl-<version>-linux-x86_64-musl.tar.gz`)**: Zero dynamic libraries (ideal for minimal/distroless containers), includes the **first 9 renderers** (without Vega/Vega-Lite/GeoJSON/TopoJSON).
+Download `SHA256SUMS` and your platform archive from [GitHub Releases](https://github.com/Mothanburg/md2cfl/releases):
+
+| Platform | Archive | Engines | Runtime Requirements |
+| :--- | :--- | :---: | :--- |
+| **Linux x86_64 (GNU)** | `md2cfl-<version>-linux-x86_64-gnu.tar.gz` | 13 | glibc >= 2.31 |
+| **Linux x86_64 (musl)** | `md2cfl-<version>-linux-x86_64-musl.tar.gz` | 9 | Zero dynamic libraries (containers / distroless) |
+| **macOS Apple Silicon** | `md2cfl-<version>-macos-aarch64.tar.gz` | 13 | macOS 11+ (system libraries only) |
+| **macOS Intel** | `md2cfl-<version>-macos-x86_64.tar.gz` | 13 | macOS 11+ (system libraries only) |
+| **Windows x86_64** | `md2cfl-<version>-windows-x86_64-msvc.zip` | 13 | Windows 10/11 (static CRT, no VC++ Redistributable needed) |
+
+**Linux / macOS**:
 
 ```sh
-sha256sum --ignore-missing -c SHA256SUMS
-tar -xzf md2cfl-*-linux-x86_64-gnu.tar.gz
-cd md2cfl-*-linux-x86_64-gnu
+# Linux: sha256sum --ignore-missing -c SHA256SUMS
+# macOS: shasum -a 256 --ignore-missing -c SHA256SUMS
+tar -xzf md2cfl-*.tar.gz
+cd md2cfl-*
+# macOS only (if downloaded via a web browser):
+# xattr -d com.apple.quarantine ./md2cfl
 ./md2cfl --version
 ./md2cfl engines
+```
+
+**Windows (PowerShell)**:
+
+```powershell
+# Verify checksum against SHA256SUMS
+Get-FileHash .\md2cfl-*-windows-x86_64-msvc.zip -Algorithm SHA256
+Expand-Archive .\md2cfl-*-windows-x86_64-msvc.zip -DestinationPath .
+cd .\md2cfl-*-windows-x86_64-msvc
+.\md2cfl.exe --version
+.\md2cfl.exe engines
 ```
 
 ### 2. Check & Convert a Document
@@ -213,18 +235,18 @@ Fence language tags match the first whitespace-delimited token (case-insensitive
 
 | Fence Tag(s) | Engine & Scope | Build |
 | :--- | :--- | :---: |
-| `mermaid`, `mmd` | `merman` (flowcharts, sequence, class, Gantt, etc.) | GNU & musl |
-| `math`, `tex`, `latex` | `mathra` strict parser with embedded STIX Two Math + Noto Sans SC | GNU & musl |
-| `graphviz`, `dot` | `graphviz-pure` DOT layout | GNU & musl |
-| `d2` | `d2-rs` Dagre layout (imports/external icons blocked) | GNU & musl |
-| `wavedrom` | Signal timing diagrams in JSON, JSON5, or YAML | GNU & musl |
-| `svg` | Standalone SVG (scripts, animations, and external resources blocked) | GNU & musl |
-| `aafigure`, `svgbob` | ASCII art diagrams via `svgbob` | GNU & musl |
-| `markmap` | Heading & list mind-map tree laid out via Graphviz | GNU & musl |
-| `plantuml`, `puml` | `puml` class, sequence, state diagrams (preprocessor includes blocked) | GNU & musl |
-| `vega` | Embedded Vega 6.2.0 in sandboxed QuickJS | GNU only |
-| `vega-lite`, `vegalite` | Embedded Vega-Lite 6.4.1 in sandboxed QuickJS | GNU only |
-| `geojson`, `topojson` | Mercator projection via embedded Vega (with single-point fallback) | GNU only |
+| `mermaid`, `mmd` | `merman` (flowcharts, sequence, class, Gantt, etc.) | All builds |
+| `math`, `tex`, `latex` | `mathra` strict parser with embedded STIX Two Math + Noto Sans SC | All builds |
+| `graphviz`, `dot` | `graphviz-pure` DOT layout | All builds |
+| `d2` | `d2-rs` Dagre layout (imports/external icons blocked) | All builds |
+| `wavedrom` | Signal timing diagrams in JSON, JSON5, or YAML | All builds |
+| `svg` | Standalone SVG (scripts, animations, and external resources blocked) | All builds |
+| `aafigure`, `svgbob` | ASCII art diagrams via `svgbob` | All builds |
+| `markmap` | Heading & list mind-map tree laid out via Graphviz | All builds |
+| `plantuml`, `puml` | `puml` class, sequence, state diagrams (preprocessor includes blocked) | All builds |
+| `vega` | Embedded Vega 6.2.0 in sandboxed QuickJS | Full builds (Linux GNU, macOS, Windows) |
+| `vega-lite`, `vegalite` | Embedded Vega-Lite 6.4.1 in sandboxed QuickJS | Full builds (Linux GNU, macOS, Windows) |
+| `geojson`, `topojson` | Mercator projection via embedded Vega (with single-point fallback) | Full builds (Linux GNU, macOS, Windows) |
 
 PNG dimensions are capped at 8192 px per side and 32,000,000 total pixels (scaled proportionally if exceeded). Math formulas render with transparent backgrounds.
 
@@ -260,14 +282,20 @@ See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
 
 ## Building from Source
 
-Requires Linux x86_64, Rust (pinned in `rust-toolchain.toml`), `gcc`, and `musl-gcc` (for the static musl target):
+Requires Rust (pinned in `rust-toolchain.toml`) plus your platform C compiler (Linux: `gcc` and optionally `musl-gcc`; macOS: Xcode Command Line Tools; Windows: Visual Studio 2022 C++ Build Tools):
 
 ```sh
-cargo build --release --locked --target x86_64-unknown-linux-gnu
-cargo build --release --locked --no-default-features --target x86_64-unknown-linux-musl
+cargo build --release --locked
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
+```
+
+On Linux, you can also build and test the zero-dependency `musl` static target (9 engines):
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --locked --no-default-features --target x86_64-unknown-linux-musl
 cargo test --locked --no-default-features --target x86_64-unknown-linux-musl
 ```
 

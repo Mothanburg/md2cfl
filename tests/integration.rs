@@ -4,13 +4,41 @@ use std::{
     fs,
     io::{Read, Write},
     net::TcpListener,
-    os::unix::fs::symlink,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 use tempfile::TempDir;
 
 const BIN: &str = env!("CARGO_BIN_EXE_md2cfl");
+
+fn create_dir_symlink(src: &Path, dst: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(src, dst).unwrap();
+        true
+    }
+    #[cfg(windows)]
+    {
+        match std::os::windows::fs::symlink_dir(src, dst) {
+            Ok(()) => true,
+            Err(e)
+                if e.raw_os_error() == Some(1314)
+                    && std::env::var_os("GITHUB_ACTIONS").is_none() =>
+            {
+                eprintln!("skipping symlink assertion: Windows privilege not held ({e})");
+                false
+            }
+            Err(e) => panic!("failed to create directory symlink: {e}"),
+        }
+    }
+}
+
+fn remove_dir_symlink(path: &Path) {
+    #[cfg(unix)]
+    fs::remove_file(path).unwrap();
+    #[cfg(windows)]
+    fs::remove_dir(path).unwrap();
+}
 
 struct Page {
     root: TempDir,
@@ -31,6 +59,11 @@ impl Page {
         let result = Command::new(BIN)
             .env("PATH", "")
             .env("NO_PROXY", "*")
+            .env("no_proxy", "*")
+            .env_remove("HTTP_PROXY")
+            .env_remove("HTTPS_PROXY")
+            .env_remove("http_proxy")
+            .env_remove("https_proxy")
             .arg(cmd)
             .arg(&self.input)
             .arg("--json")
@@ -563,9 +596,10 @@ fn publication() {
 fn ownership_and_conflict_guards() {
     let p = Page::new("old");
     fs::create_dir(&p.out).unwrap();
-    symlink(p.root.path(), p.out.join("originals")).unwrap();
-    p.run("convert", &[], 1);
-    fs::remove_file(p.out.join("originals")).unwrap();
+    if create_dir_symlink(p.root.path(), &p.out.join("originals")) {
+        p.run("convert", &[], 1);
+        remove_dir_symlink(&p.out.join("originals"));
+    }
     p.strict();
     let other = Page::new("other");
     other.run("convert", &["-o", p.out.to_str().unwrap()], 1);
@@ -798,11 +832,12 @@ fn reject_unknown_manifest_and_symlinked_output() {
         "MANIFEST_INVALID"
     );
     let link = p.root.path().join("link");
-    symlink(&p.out, &link).unwrap();
-    assert_eq!(
-        p.run("convert", &["-o", link.to_str().unwrap()], 1)["diagnostics"][0]["code"],
-        "OUTPUT_CONFLICT"
-    );
+    if create_dir_symlink(&p.out, &link) {
+        assert_eq!(
+            p.run("convert", &["-o", link.to_str().unwrap()], 1)["diagnostics"][0]["code"],
+            "OUTPUT_CONFLICT"
+        );
+    }
     assert!(p.html().contains("before"));
 }
 
