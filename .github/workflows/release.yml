@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-release:
+    name: Build & Publish Linux x86_64 Releases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build and packaging tools
+        run: sudo apt-get update && sudo apt-get install -y musl-tools jq binutils dpkg
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+      - name: Prepare Debian 11 glibc 2.31 sysroot
+        run: ./scripts/sysroot.sh "$PWD/target/debian11"
+      - name: Build GNU release binary (glibc <= 2.31)
+        env:
+          GLIBC_SYSROOT: ${{ github.workspace }}/target/debian11/root
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: ${{ github.workspace }}/scripts/gnu-linker
+        run: cargo build --release --locked --target x86_64-unknown-linux-gnu
+      - name: Build musl static release binary
+        run: cargo build --release --locked --no-default-features --target x86_64-unknown-linux-musl
+      - name: Verify ELF compatibility
+        run: |
+          version=$(readelf --version-info target/x86_64-unknown-linux-gnu/release/md2cfl | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)
+          echo "Max GNU GLIBC symbol: $version"
+          [[ $(printf '%s\n' "$version" GLIBC_2.31 | sort -V | tail -1) == "GLIBC_2.31" ]]
+          if readelf -l -d target/x86_64-unknown-linux-musl/release/md2cfl | grep -E 'INTERP|NEEDED'; then exit 1; fi
+      - name: Package release archives and notices
+        run: ./scripts/package.sh
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/md2cfl-*.tar.gz
+            dist/SHA256SUMS

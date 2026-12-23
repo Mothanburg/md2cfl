@@ -1,0 +1,35 @@
+name: Bug Report
+description: Report a bug in md2cfl CLI, Markdown conversion, or publishing
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A concise description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: md2cfl version & build target
+      description: Output of `md2cfl --version` and `md2cfl engines`
+      placeholder: "md2cfl <version> (linux-x86_64-gnu)"
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Markdown reproduction
+      description: Paste the smallest Markdown snippet that reproduces the issue.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command & JSON diagnostic output
+      description: Exact command invoked and output of `--json` (if applicable).
+      render: shell
+    validations:
+      required: true

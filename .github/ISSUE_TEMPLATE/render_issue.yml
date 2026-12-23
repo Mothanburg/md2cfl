@@ -1,0 +1,44 @@
+name: Diagram / Math Rendering Issue
+description: Report a rendering failure or visual mismatch for a diagram or LaTeX block
+labels: ["rendering"]
+body:
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Rendering Engine
+      options:
+        - mermaid
+        - math / latex
+        - graphviz / dot
+        - d2
+        - plantuml
+        - wavedrom
+        - svg
+        - aafigure / svgbob
+        - markmap
+        - vega
+        - vega-lite
+        - geojson / topojson
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build variant
+      placeholder: "linux-x86_64-gnu or linux-x86_64-musl"
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Diagram / Formula Source
+      description: Exact fenced code block or math expression.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Diagnostic Output & Expected Result
+      description: Include `md2cfl check --json` output and describe the expected visual output.
+    validations:
+      required: true

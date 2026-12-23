@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Mothanburg/md2cfl/blob/main/schemas/manifest.v1.schema.json",
+  "title": "md2cfl Package Manifest (v1)",
+  "description": "Schema for `.md2cfl.json` stored inside every published `<doc>.confluence/` directory.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generator",
+    "generator_version",
+    "source",
+    "files"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generator": {
+      "const": "md2cfl"
+    },
+    "generator_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical path of the source Markdown file, or '<stdin>'."
+    },
+    "files": {
+      "type": "object",
+      "description": "Map of package-relative managed file paths to lowercase hex SHA-256 digests.",
+      "required": ["page.storage.xhtml"],
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    }
+  }
+}

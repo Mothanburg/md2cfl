@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+root=${GLIBC_SYSROOT:?Set GLIBC_SYSROOT to a glibc 2.31 sysroot}
+exec cc --sysroot="$root" -B"$root/usr/lib/x86_64-linux-gnu/" -L"$root/usr/lib/x86_64-linux-gnu" -L"$root/lib/x86_64-linux-gnu" "$@"

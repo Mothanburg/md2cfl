@@ -1,0 +1,37 @@
+# Rust build & profiling artifacts
+/dist/
+target/
+**/*.rs.bk
+*.profraw
+*.profdata
+*.lcov
+perf.data*
+flamegraph.svg
+coverage/
+
+# Editors, OS & local tooling
+.idea/
+.vscode/
+.direnv/
+.envrc
+.DS_Store
+Thumbs.db
+*.sw?
+*~
+*.log
+
+# Local secrets & AI agent state
+.env
+.env.*
+*.pem
+*.key
+.credentials*
+.aws/
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+
+# Generated Confluence packages
+*.confluence/

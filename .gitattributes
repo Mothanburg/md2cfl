@@ -1,0 +1,17 @@
+# Normalize text files to LF across platforms
+* text=auto eol=lf
+
+# Shell scripts must stay LF to remain executable on Linux
+*.sh text eol=lf
+scripts/gnu-linker text eol=lf
+
+# Binary assets
+*.ttf binary
+*.png binary
+*.tar.gz binary
+
+# Prevent vendored JS bundles and lockfiles from skewing GitHub language stats or PR diffs
+Cargo.lock linguist-generated=true
+assets/vega/** linguist-vendored=true -diff
+assets/licenses/** linguist-vendored=true
+tests/fixtures/** linguist-vendored=true

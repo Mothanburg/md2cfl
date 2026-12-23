@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Mothanburg/md2cfl/blob/main/schemas/report.v1.schema.json",
+  "title": "md2cfl Conversion & Check Report (v1)",
+  "description": "JSON report emitted to stdout by `md2cfl convert --json` and `md2cfl check --json`.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "version",
+    "command",
+    "input",
+    "status",
+    "output",
+    "summary",
+    "diagnostics"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Report schema version."
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Semantic version of md2cfl that produced this report."
+    },
+    "command": {
+      "type": "string",
+      "enum": ["convert", "check"],
+      "description": "Executed subcommand."
+    },
+    "input": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Input Markdown path, or '-' when read from stdin."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["success", "success_with_warnings", "failed"],
+      "description": "Overall execution outcome."
+    },
+    "output": {
+      "description": "Published package paths, or null for `check` and unpublished/failed runs.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["directory", "storage", "attachments", "originals"],
+          "properties": {
+            "directory": {
+              "type": "string",
+              "minLength": 1
+            },
+            "storage": {
+              "const": "page.storage.xhtml"
+            },
+            "attachments": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^attachments/.+"
+              }
+            },
+            "originals": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^originals/.+"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "summary": {
+      "type": "object",
+      "required": ["attachments", "originals", "warnings", "errors"],
+      "properties": {
+        "attachments": { "type": "integer", "minimum": 0 },
+        "originals": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "integer", "minimum": 0 },
+        "errors": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    }
+  },
+  "$defs": {
+    "diagnostic": {
+      "type": "object",
+      "required": ["severity", "input", "kind", "line", "column", "code", "message"],
+      "properties": {
+        "severity": {
+          "type": "string",
+          "enum": ["warning", "error"]
+        },
+        "input": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": ["string", "null"],
+          "description": "Engine kind when diagnostic originates from a renderer."
+        },
+        "line": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "column": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "INPUT_INVALID",
+            "INVALID_XML_CHARACTER",
+            "ANCHOR_DUPLICATE",
+            "ANCHOR_NOT_FOUND",
+            "UNSAFE_LINK_BLOCKED",
+            "ASSET_NOT_FOUND",
+            "ASSET_OUTSIDE_ROOT",
+            "ASSET_DOWNLOAD_FAILED",
+            "ASSET_TOO_LARGE",
+            "RENDERER_UNAVAILABLE",
+            "RENDER_FAILED",
+            "RENDER_TIMEOUT",
+            "EXTERNAL_RESOURCE_BLOCKED",
+            "INVALID_SVG",
+            "OUTPUT_CONFLICT",
+            "MANIFEST_INVALID",
+            "PUBLISH_FAILED"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
