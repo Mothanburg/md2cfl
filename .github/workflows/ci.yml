@@ -17,7 +17,7 @@ jobs:
     name: Linux x86_64 (GNU, 13 engines)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.1
@@ -38,7 +38,7 @@ jobs:
     name: Linux x86_64 (musl static, 9 engines)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install musl-tools
         run: sudo apt-get update && sudo apt-get install -y musl-tools
       - uses: dtolnay/rust-toolchain@master

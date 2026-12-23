@@ -12,7 +12,7 @@
 ## What Is Checked Per Example
 
 1. **HTML parity measurement** (prior to `md2cfl`'s math extraction, HTML allowlist sanitization, and Storage translation):
-   - **Standard spec config**: `comrak` configured to match each specification's defaults (GFM adds tables, strikethrough, tasklists, autolinks, and tagfilter).
+   - **Standard spec config**: `comrak` configured to match each specification's defaults (GFM adds tables, strikethrough, tasklists, and autolinks).
    - **Product config**: `Document::options()` (with `sourcepos` and `tasklist_classes` disabled for byte comparison).
 2. **End-to-end CLI verification**:
    - Runs `md2cfl convert input.md --json` in a clean temporary directory with a cleared environment.

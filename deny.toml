@@ -9,7 +9,13 @@ targets = [
 all-features = true
 
 [advisories]
-ignore = []
+unmaintained = "workspace"
+yanked = "warn"
+ignore = [
+    { id = "RUSTSEC-2026-0194", reason = "Transitive via d2-rs-render 0.1.14 (latest); runs in isolated 120s-timeout worker on D2's own generated math/SVG, not untrusted XML" },
+    { id = "RUSTSEC-2026-0195", reason = "Transitive via d2-rs-render 0.1.14 (latest); runs in isolated 120s-timeout worker on D2's own generated math/SVG, not untrusted XML" },
+    { id = "RUSTSEC-2026-0192", reason = "Direct dependency for embedded font glyph coverage checks; also pulled transitively by mathra and d2-rs" },
+]
 
 [licenses]
 confidence-threshold = 0.8
@@ -25,6 +31,7 @@ allow = [
     "BSL-1.0",
     "CDLA-Permissive-2.0",
     "Unicode-3.0",
+    "Unicode-DFS-2016",
     "Unlicense",
     "OFL-1.1",
     "MPL-2.0",

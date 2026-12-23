@@ -23,7 +23,12 @@ use url::Url;
 
 /// Compute lowercase hex SHA-256 digest.
 pub fn digest(data: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(data))
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(64);
+    for byte in Sha256::digest(data) {
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
 }
 
 /// Return true if `s` is an `http://` or `https://` URL.

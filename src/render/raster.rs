@@ -124,36 +124,67 @@ fn ensure_svg_xmlns(svg: &str, missing_xmlns: bool) -> String {
     svg.to_owned()
 }
 
+const SC_KEY: usvg::FontKey = usvg::FontKey(0);
+const STIX_KEY: usvg::FontKey = usvg::FontKey(1);
+
+struct EmbeddedFonts;
+
+impl usvg::FontResolver for EmbeddedFonts {
+    fn select_font(&self, font: &usvg::Font) -> Option<usvg::FontKey> {
+        for family in font.families() {
+            if let usvg::FontFamily::Named(name) = family {
+                if name.eq_ignore_ascii_case("STIX Two Math") {
+                    return Some(STIX_KEY);
+                }
+                if name.eq_ignore_ascii_case("Noto Sans SC") {
+                    return Some(SC_KEY);
+                }
+            }
+        }
+        Some(SC_KEY)
+    }
+
+    fn select_fallback(
+        &self,
+        c: char,
+        _font: &usvg::Font,
+        used: &[usvg::FontKey],
+    ) -> Option<usvg::FontKey> {
+        if !used.contains(&SC_KEY) && SC_FACE.glyph_index(c).is_some() {
+            return Some(SC_KEY);
+        }
+        if !used.contains(&STIX_KEY) && STIX_FACE.glyph_index(c).is_some() {
+            return Some(STIX_KEY);
+        }
+        None
+    }
+
+    fn load(&self, key: usvg::FontKey) -> Option<usvg::FontData> {
+        match key {
+            SC_KEY => Some(usvg::FontData::new(SC, 0)),
+            STIX_KEY => Some(usvg::FontData::new(STIX, 0)),
+            _ => None,
+        }
+    }
+}
+
 /// Validate an SVG string and rasterize it into a PNG image with logical dimensions.
 pub fn png(svg: &str, kind: &str, theme: &str, scale: u32) -> RenderResult<(Vec<u8>, u32, u32)> {
     let missing_xmlns = validate(svg)?;
-    let mut opts = usvg::Options {
+    let opts = usvg::Options {
         font_size: 16.,
         font_family: "Noto Sans SC".into(),
         ..Default::default()
     };
-    opts.image_href_resolver.resolve_string = Box::new(|_, _| None);
-    opts.image_href_resolver.resolve_data = Box::new(|_, _, _| None);
-    let db = opts.fontdb_mut();
-    db.load_font_data(SC.to_vec());
-    db.load_font_data(STIX.to_vec());
-    if db.faces().count() < 2 {
-        return Err(RenderError::Failed(
-            "failed to load embedded font database".into(),
-        ));
-    }
-    db.set_sans_serif_family("Noto Sans SC");
-    db.set_serif_family("Noto Sans SC");
-    db.set_monospace_family("Noto Sans SC");
-    // Try normal font resolution first (honoring explicit "STIX Two Math" or "Noto Sans SC"),
-    // falling back to Noto Sans SC; usvg's default `select_fallback` then resolves glyphs from
-    // STIX Two Math whenever Noto Sans SC lacks a mathematical symbol.
-    let default_selector = usvg::FontResolver::default_font_selector();
-    opts.font_resolver.select_font = Box::new(move |font, db| {
-        default_selector(font, db).or_else(|| db.faces().next().map(|f| f.id))
-    });
+    let resolvers = usvg::Resolvers {
+        image_href: usvg::ImageHrefResolver {
+            resolve_string: Box::new(|_, _, _| None),
+            resolve_data: Box::new(|_, _, _, _| None),
+        },
+        font: &EmbeddedFonts,
+    };
     let normalized = ensure_svg_xmlns(svg, missing_xmlns);
-    let tree = usvg::Tree::from_str(&normalized, &opts)
+    let tree = usvg::Tree::from_str(&normalized, &opts, &resolvers)
         .map_err(|e| RenderError::InvalidSvg(format!("failed to parse SVG: {e}")))?;
     let size = tree.size();
     let (w, h) = (size.width().ceil() as f64, size.height().ceil() as f64);

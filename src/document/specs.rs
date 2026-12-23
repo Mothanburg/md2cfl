@@ -118,7 +118,8 @@ fn audit(name: &str, cases: Vec<Case>, expected_count: usize, bin: &Path) -> Val
         spec.extension.strikethrough = true;
         spec.extension.table = true;
         spec.extension.tasklist = true;
-        spec.extension.tagfilter = true;
+        // Comrak 1.0 removed the legacy `tagfilter` option (comrak#845);
+        // md2cfl relies on DOM sanitization in `storage.rs` instead.
     }
     let mut product = Document::options();
     // Omit application-only metadata in the secondary HTML comparison.

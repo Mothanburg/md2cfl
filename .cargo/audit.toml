@@ -1,0 +1,8 @@
+[advisories]
+ignore = [
+    # Transitive via d2-rs-render 0.1.14 (latest upstream release); D2 renders
+    # inside an isolated 120s-timeout worker on internally generated math/SVG,
+    # not untrusted XML. Remove once upstream d2-rs updates quick-xml >= 0.41.
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+]
