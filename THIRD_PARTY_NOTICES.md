@@ -2,7 +2,7 @@
 
 `md2cfl` itself is dual-licensed under **MIT OR Apache-2.0** (see `LICENSE-MIT` and `LICENSE-APACHE`).
 
-Release archives include a `licenses/` directory containing full license texts for embedded fonts, JavaScript bundles, and Rust dependencies. Rust crate versions are locked in `Cargo.lock`. Each release archive's `licenses/rust.txt` lists every resolved dependency for that target, its version, SPDX license expression, upstream source archive URL, and upstream license/notice files (including build-time dependencies).
+Release archives include a consolidated `THIRD_PARTY_LICENSES.txt` containing full license texts for the embedded fonts, JavaScript bundles (GNU build only), and resolved Rust dependencies for that target. Rust crate versions are locked in `Cargo.lock`, and `THIRD_PARTY_LICENSES.txt` lists each resolved dependency, its version, SPDX license expression, upstream source archive URL, and upstream license/notice files (including build-time dependencies).
 
 ## Embedded Fonts and JavaScript Bundles
 
@@ -35,6 +35,6 @@ Notes on embedded fonts:
 
 ## Weak Copyleft Source Availability (`EPL-2.0` and `MPL-2.0`)
 
-`md2cfl` uses unmodified upstream crates published on crates.io, including weak-copyleft components under `EPL-2.0` (`graphviz-pure-*`) and `MPL-2.0` (`d2-rs-*`, `cssparser`, `selectors`, etc.). Corresponding upstream source code for every version is available directly from crates.io via the exact versioned URLs listed in `licenses/rust.txt` and `Cargo.lock` (for example, `https://crates.io/api/v1/crates/<name>/<version>/download`).
+`md2cfl` uses unmodified upstream crates published on crates.io, including weak-copyleft components under `EPL-2.0` (`graphviz-pure-*`) and `MPL-2.0` (`d2-rs-*`, `cssparser`, `selectors`, etc.). Corresponding upstream source code for every version is available directly from crates.io via the exact versioned URLs listed in `THIRD_PARTY_LICENSES.txt` and `Cargo.lock` (for example, `https://crates.io/api/v1/crates/<name>/<version>/download`).
 
-When redistributing source or binary archives, retain `LICENSE-MIT`, `LICENSE-APACHE`, `THIRD_PARTY_NOTICES.md`, and the `licenses/` directory.
+When redistributing source or binary archives, retain `LICENSE-MIT`, `LICENSE-APACHE`, `THIRD_PARTY_NOTICES.md`, and `THIRD_PARTY_LICENSES.txt`.

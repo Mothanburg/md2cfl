@@ -37,7 +37,7 @@ Or validate a drafted document from stdin without touching disk:
 cat draft.md | md2cfl check - --json
 ```
 
-Inspect `status` and `diagnostics[]` (schema: `schemas/report.v1.schema.json`):
+Inspect `status` and `diagnostics[]` in the v1 JSON report:
 - `exit 0` and `"status": "success"` -> clean, ready to convert.
 - `exit 1` -> inspect each item in `diagnostics[]` using `code`, `line`, `column`, `kind`, and `message`:
   - `RENDER_FAILED` / `INVALID_SVG`: fix syntax in the fenced block or LaTeX expression at `line`.
@@ -69,9 +69,9 @@ Because `md2cfl` does not connect to Confluence directly:
 - **If an Atlassian MCP server is available**:
   1. Upload every file in `output.attachments` to the target Confluence page using the exact filename (basename inside `attachments/`).
   2. Read `<output.directory>/page.storage.xhtml` and update/create the page body with `representation = "storage"`.
-  3. If `page.storage.xhtml` exceeds the MCP tool payload limit, fall back to the Confluence REST API v2 `curl` workflow documented in `README.md`.
+  3. If `page.storage.xhtml` exceeds the MCP tool payload limit, fall back to the Confluence Cloud REST API v2 (`PUT /wiki/api/v2/pages/{pageId}` with `body.representation = "storage"`) and v1 attachment upload endpoint (`POST /wiki/rest/api/content/{pageId}/child/attachment`).
 - **If no MCP server is configured**:
-  - Give the user the generated `<output.directory>` path and the upload commands (REST API v2 or Source Editor instructions from `README.md`).
+  - Give the user the generated `<output.directory>` path and explain how to upload every file in `attachments/` (keeping exact filenames) and update the page body with `page.storage.xhtml` via Confluence REST API v2 or Source Editor.
 
 ## Safety Rules
 

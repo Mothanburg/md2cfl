@@ -560,21 +560,12 @@ fn publication() {
 }
 
 #[test]
-fn ownership_and_legacy_manifests() {
+fn ownership_and_conflict_guards() {
     let p = Page::new("old");
     fs::create_dir(&p.out).unwrap();
     symlink(p.root.path(), p.out.join("originals")).unwrap();
     p.run("convert", &[], 1);
     fs::remove_file(p.out.join("originals")).unwrap();
-    for legacy in [".md2confluence.json", ".confluencer.json"] {
-        let old = p.out.join(legacy);
-        fs::write(&old, "{}").unwrap();
-        assert_eq!(
-            p.run("convert", &[], 1)["diagnostics"][0]["code"],
-            "OUTPUT_CONFLICT"
-        );
-        fs::remove_file(old).unwrap();
-    }
     p.strict();
     let other = Page::new("other");
     other.run("convert", &["-o", p.out.to_str().unwrap()], 1);

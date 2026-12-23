@@ -49,6 +49,7 @@
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
 tar -xzf md2cfl-*-linux-x86_64-gnu.tar.gz
+cd md2cfl-*-linux-x86_64-gnu
 ./md2cfl --version
 ./md2cfl engines
 ```
@@ -176,7 +177,15 @@ jq -n \
 
 在 Claude Code、Codex 或 Cursor 中搭配官方 **Atlassian MCP Server** 使用：
 
-1. 将仓库中的 [`skills/md2cfl/SKILL.md`](skills/md2cfl/SKILL.md) 安装到你的 Agent Skills 目录（如 `.claude/skills/md2cfl/` 或 `.agents/skills/md2cfl/`）。
+1. 安装仓库内置的 Agent Skill（[`skills/md2cfl/SKILL.md`](skills/md2cfl/SKILL.md)）：
+   ```sh
+   # 使用 Vercel Skills CLI（支持 Claude Code、Codex、Cursor 等）
+   npx skills add Mothanburg/md2cfl
+
+   # 或使用 GitHub CLI（gh >= 2.90）
+   gh skill install Mothanburg/md2cfl md2cfl
+   ```
+   *（也可手动将 `skills/md2cfl/` 复制到 `.claude/skills/md2cfl/` 或 `.agents/skills/md2cfl/`。）*
 2. 直接对 Agent 发出指令：
    > *“先用 `md2cfl check docs/rfc.md --json` 检查文档并自动修复报错的图表或断链，再用 `md2cfl convert docs/rfc.md --strict --jobs 4 --json` 编译，最后通过 Atlassian MCP 把附件和 `page.storage.xhtml` 更新到 Confluence 页面 `123456789`。”*
 3. Agent 会自动完成“校验 → 按行号与英文诊断码自修复 → 严格模式编译 → 读取 JSON 报告中的附件清单并发布”的确定性闭环。
@@ -240,7 +249,12 @@ cargo test --locked
 cargo test --locked --no-default-features --target x86_64-unknown-linux-musl
 ```
 
-更多构建、架构与官方语料验证细节请查阅 [docs/build-and-release.md](docs/build-and-release.md)、[docs/architecture.md](docs/architecture.md) 与 [docs/markdown-validation.md](docs/markdown-validation.md)。
+更多构建、架构与官方语料验证细节请查阅 [docs/build-and-release.md](docs/build-and-release.md)、[docs/architecture.md](docs/architecture.md) 与 [docs/markdown-validation.md](docs/markdown-validation.md)；安全漏洞披露政策请参阅 [SECURITY.md](SECURITY.md)。
+
+示例文档：
+- [examples/example.md](examples/example.md) — 基础 Markdown、表格、列表、Mermaid、数学公式与图片
+- [examples/diagrams.md](examples/diagrams.md) — 全部 13 类内置图表与公式渲染器展示
+- [examples/complex.md](examples/complex.md) — 中文技术手册压力测试（45 个锚点、46 处跳转、全 13 类渲染器）
 
 ---
 

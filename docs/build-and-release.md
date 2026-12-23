@@ -29,7 +29,7 @@ Release archives are written to `dist/`:
 - `md2cfl-<version>-linux-x86_64-musl.tar.gz`
 - `SHA256SUMS`
 
-Each archive bundles `md2cfl`, `README.md`, `LICENSE-MIT`, `LICENSE-APACHE`, `THIRD_PARTY_NOTICES.md`, `schemas/`, and `licenses/` (including generated `licenses/rust.txt` with every resolved crate's license and upstream crates.io source URL).
+Each archive extracts into a single top-level directory (`md2cfl-<version>-linux-x86_64-<abi>/`) containing `md2cfl`, `README.md`, `LICENSE-MIT`, `LICENSE-APACHE`, `THIRD_PARTY_NOTICES.md`, and a generated `THIRD_PARTY_LICENSES.txt` (embedded font/JS licenses for that build plus every resolved crate's license and upstream crates.io source URL).
 
 ## Offline Acceptance Verification
 

@@ -47,6 +47,7 @@ Download `SHA256SUMS` and your preferred archive from [GitHub Releases](https://
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
 tar -xzf md2cfl-*-linux-x86_64-gnu.tar.gz
+cd md2cfl-*-linux-x86_64-gnu
 ./md2cfl --version
 ./md2cfl engines
 ```
@@ -175,7 +176,15 @@ jq -n \
 
 Pair `md2cfl` with the official **Atlassian MCP Server** in Claude Code, Codex, or Cursor:
 
-1. Install the bundled Agent Skill from [`skills/md2cfl/SKILL.md`](skills/md2cfl/SKILL.md) (for example, copy `skills/md2cfl/` into your `.claude/skills/` or `.agents/skills/` directory).
+1. Install the bundled Agent Skill from [`skills/md2cfl/SKILL.md`](skills/md2cfl/SKILL.md):
+   ```sh
+   # Using Vercel Skills CLI (Claude Code, Codex, Cursor, etc.)
+   npx skills add Mothanburg/md2cfl
+
+   # Or using GitHub CLI (gh >= 2.90)
+   gh skill install Mothanburg/md2cfl md2cfl
+   ```
+   *(Or manually copy `skills/md2cfl/` into your `.claude/skills/` or `.agents/skills/` directory.)*
 2. Ask your agent:
    > *"Validate `docs/rfc.md` with `md2cfl check --json`, fix any broken diagrams or anchors, compile it with `md2cfl convert --strict --json`, then upload the attachments and `page.storage.xhtml` to Confluence page `123456789` via Atlassian MCP."*
 3. The agent runs a deterministic self-healing loop:
@@ -243,7 +252,7 @@ Always branch on the stable English diagnostic `code`:
 
 - **Local paths**: By default, local images and attachment links must resolve inside the input document's directory. Pass `--allow-outside-root` only for trusted documents that intentionally reference sibling or parent files.
 - **Remote images**: Kept as URLs by default. When `--remote-images download` is enabled, loopback, RFC 1918 private, and link-local/cloud-metadata IPs are blocked on both initial requests and redirect hops unless `--allow-private-net` is explicitly set.
-- **Transactional updates**: Re-converting into an existing `<doc>.confluence/` directory verifies every SHA-256 entry in `.md2cfl.json`, backs up old managed files, installs new files via `hard_link`, and rolls back on error. User-edited files, unmanaged collisions, symlinks, unknown manifest versions, and legacy directories block publishing without modifying existing files.
+- **Transactional updates**: Re-converting into an existing `<doc>.confluence/` directory verifies every SHA-256 entry in `.md2cfl.json`, backs up old managed files, installs new files via `hard_link`, and rolls back on error. User-edited files, unmanaged collisions, symlinks, and unknown manifest versions block publishing without modifying existing files.
 
 See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy.
 

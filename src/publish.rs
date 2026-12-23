@@ -11,7 +11,6 @@ use std::{
 };
 
 const MANIFEST: &str = ".md2cfl.json";
-const LEGACY_MANIFESTS: [&str; 2] = [".md2confluence.json", ".confluencer.json"];
 pub const PAGE: &str = "page.storage.xhtml";
 const FOLDERS: [&str; 2] = ["attachments", "originals"];
 
@@ -200,11 +199,7 @@ pub fn publish(
         fs::rename(&new, out)?;
         return Ok(());
     }
-    if !out.is_dir()
-        || LEGACY_MANIFESTS
-            .iter()
-            .any(|legacy| out.join(legacy).symlink_metadata().is_ok())
-    {
+    if !out.is_dir() {
         return Err(conflict(out));
     }
     for dir in FOLDERS {
