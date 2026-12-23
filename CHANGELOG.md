@@ -5,6 +5,17 @@ All notable changes to `md2cfl` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-23
+
+### Changed
+- Wrapped release archives in a single top-level directory (`md2cfl-<version>-linux-x86_64-<abi>/`) with normalized permissions (`0755`/`0644`) and consolidated third-party license texts into a single `THIRD_PARTY_LICENSES.txt`.
+- Documented one-line Agent Skill installation (`npx skills add Mothanburg/md2cfl` and `gh skill install Mothanburg/md2cfl md2cfl`) and aligned links across `README.md`, `README.zh-CN.md`, and `README.zh-TW.md`.
+
+### Fixed
+- Excluded Vega / Vega-Lite notices from `musl` release archives and dropped internal `assets/SHA256SUMS` from binary packages.
+- Made `skills/md2cfl/SKILL.md` self-contained without relative references to repository-only files.
+- Removed unused legacy manifest checks in `src/publish.rs`.
+
 ## [0.1.0] - 2026-12-23
 
 ### Added
