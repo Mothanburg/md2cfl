@@ -24,10 +24,10 @@ flowchart LR
 ## 3. Isolated Rendering & Asset Resolution (`src/render/`, `src/assets.rs`)
 - Unique diagram/math blocks can be pre-rendered concurrently via `std::thread::scope` (`--jobs N`) while preserving deterministic numbering (`mermaid_001.png`, etc.) and diagnostic order.
 - Each unique render runs in an isolated child process (`MD2CFL_WORKER=1 --__render`) with:
-  - Cleared environment (`env_clear()`), private temporary directory, detached `stdout`/`stderr`, and a 120-second hard timeout.
+  - Cleared environment (`env_clear()`, preserving only `SYSTEMROOT` on Windows), private temporary directory, detached `stdout`/`stderr`, and a 120-second hard timeout.
   - Binary protocol written to a parent-owned response file (`response`) inside the temporary directory so accidental stdout logs from upstream crates cannot corrupt output.
   - Embedded `Noto Sans SC` and `STIX Two Math` fonts cached via `LazyLock<ttf_parser::Face>` and resolved with fallback so both CJK and math glyphs rasterize deterministically in `resvg`.
-  - Embedded QuickJS sandbox for Vega/Vega-Lite/GeoJSON/TopoJSON (256 MiB memory cap, 4 MiB stack cap, no filesystem/network/module loader APIs).
+  - Embedded QuickJS sandbox for Vega/Vega-Lite/GeoJSON/TopoJSON (256 MiB memory cap, 4 MiB stack cap, no filesystem/network/module loader APIs; `build.rs` sets an 8 MiB main thread stack on Windows to match Linux/macOS).
 - Local asset resolution enforces input-root containment by default (`ASSET_OUTSIDE_ROOT` unless `--allow-outside-root` is set).
 - Optional remote image downloads (`--remote-images download`) enforce a 25 MiB limit, 20s timeout, 5-redirect cap, and SSRF IP filtering on every hop unless `--allow-private-net` is set.
 
@@ -38,4 +38,4 @@ flowchart LR
 
 ## 5. Transactional Publication (`src/publish.rs`)
 - Validates generated `page.storage.xhtml` as well-formed XML and asserts that `<ri:attachment>` filenames exactly match `attachments/`.
-- Stages the new package and `.md2cfl.json` SHA-256 manifest in a sibling temporary directory, acquires a blocking lock on the parent directory for the sub-millisecond swap, verifies existing managed files before replacement, installs via `hard_link` (preventing silent overwrites), and rolls back automatically on error.
+- Stages the new package and `.md2cfl.json` SHA-256 manifest in a sibling temporary directory under the canonicalized parent directory, acquires a blocking parent lock (directory fd lock on Unix, canonical-path-hashed lockfile in the system temp dir on Windows) for the sub-millisecond swap, rejects symlinks at the target and inside the package, verifies existing managed files before replacement, installs via `hard_link` (preventing silent overwrites), and rolls back automatically on error.

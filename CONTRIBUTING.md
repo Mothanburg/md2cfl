@@ -4,10 +4,10 @@ Thank you for your interest in contributing to `md2cfl`!
 
 ## Development Prerequisites
 
-- Linux x86_64
+- Linux (x86_64), macOS (Apple Silicon or Intel), or Windows (x86_64)
 - Rust toolchain pinned by `rust-toolchain.toml` (`rustup` installs it automatically)
-- C compiler (`gcc`) and `musl-gcc` (for testing the static musl build)
-- `jq`, `curl`, `sha256sum` (for spec audit and packaging scripts)
+- Platform C compiler: `gcc` (and optionally `musl-gcc` on Linux for the static musl build), Xcode Command Line Tools on macOS, or Visual Studio 2022 C++ Build Tools on Windows
+- Python 3 (for cross-platform `scripts/smoke-test.py` and `scripts/package-target.py`); `jq`, `curl`, and `sha256sum` on Linux for `scripts/test-specs.sh`
 
 ## Local Workflow
 
@@ -21,6 +21,8 @@ cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo clippy --locked --no-default-features --all-targets -- -D warnings
 cargo test --locked
+python3 scripts/smoke-test.py --binary target/debug/md2cfl
+# Linux only (optional static musl verification):
 cargo test --locked --no-default-features --target x86_64-unknown-linux-musl
 ```
 
