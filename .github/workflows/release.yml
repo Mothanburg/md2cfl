@@ -12,39 +12,201 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build-and-release:
-    name: Build & Publish Linux x86_64 Releases
-    runs-on: ubuntu-latest
+  build:
+    name: Build ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: linux-x86_64-gnu
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+            python: python3
+            no_default_features: false
+            glibc_sysroot: true
+            smoke_test: true
+          - label: linux-x86_64-musl
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            archive: tar.gz
+            python: python3
+            no_default_features: true
+            glibc_sysroot: false
+            smoke_test: true
+          - label: macos-aarch64
+            runner: macos-15-intel
+            target: aarch64-apple-darwin
+            archive: tar.gz
+            python: python3
+            no_default_features: false
+            glibc_sysroot: false
+            smoke_test: false
+          - label: macos-x86_64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            archive: tar.gz
+            python: python3
+            no_default_features: false
+            glibc_sysroot: false
+            smoke_test: true
+          - label: windows-x86_64-msvc
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+            python: python
+            no_default_features: false
+            glibc_sysroot: false
+            smoke_test: true
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install build and packaging tools
-        run: sudo apt-get update && sudo apt-get install -y musl-tools jq binutils dpkg
+
+      - name: Install Linux build tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools binutils dpkg
+
+      - name: Enable MSVC developer environment
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.1
-          targets: x86_64-unknown-linux-musl
+          targets: ${{ matrix.target }}
+
       - uses: Swatinem/rust-cache@v2
+
       - name: Prepare Debian 11 glibc 2.31 sysroot
+        if: matrix.glibc_sysroot
         run: ./scripts/sysroot.sh "$PWD/target/debian11"
-      - name: Build GNU release binary (glibc <= 2.31)
+
+      - name: Build release binary (Linux GNU, glibc <= 2.31)
+        if: matrix.glibc_sysroot
         env:
           GLIBC_SYSROOT: ${{ github.workspace }}/target/debian11/root
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: ${{ github.workspace }}/scripts/gnu-linker
-        run: cargo build --release --locked --target x86_64-unknown-linux-gnu
-      - name: Build musl static release binary
-        run: cargo build --release --locked --no-default-features --target x86_64-unknown-linux-musl
-      - name: Verify ELF compatibility
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Build release binary (Linux musl static)
+        if: matrix.no_default_features
+        run: cargo build --release --locked --no-default-features --target ${{ matrix.target }}
+
+      - name: Build release binary (macOS >= 11.0)
+        if: runner.os == 'macOS'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Build release binary (Windows MSVC static CRT)
+        if: runner.os == 'Windows'
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Verify binary compatibility (Linux)
+        if: runner.os == 'Linux'
         run: |
-          version=$(readelf --version-info target/x86_64-unknown-linux-gnu/release/md2cfl | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)
-          echo "Max GNU GLIBC symbol: $version"
-          [[ $(printf '%s\n' "$version" GLIBC_2.31 | sort -V | tail -1) == "GLIBC_2.31" ]]
-          if readelf -l -d target/x86_64-unknown-linux-musl/release/md2cfl | grep -E 'INTERP|NEEDED'; then exit 1; fi
-      - name: Package release archives and notices
-        run: ./scripts/package.sh
+          bin="target/${{ matrix.target }}/release/md2cfl"
+          if [ "${{ matrix.glibc_sysroot }}" = "true" ]; then
+            version=$(readelf --version-info "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)
+            echo "Max GNU GLIBC symbol: $version"
+            [[ $(printf '%s\n' "$version" GLIBC_2.31 | sort -V | tail -1) == "GLIBC_2.31" ]]
+          else
+            if readelf -l -d "$bin" | grep -E 'INTERP|NEEDED'; then exit 1; fi
+          fi
+
+      - name: Verify binary compatibility (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          bin="target/${{ matrix.target }}/release/md2cfl"
+          expected_arch="x86_64"
+          if [ "${{ matrix.target }}" = "aarch64-apple-darwin" ]; then
+            expected_arch="arm64"
+          fi
+          lipo -archs "$bin" | grep -qx "$expected_arch"
+          otool -L "$bin"
+          bad=$(otool -L "$bin" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/usr/lib/|/System/Library/)' || true)
+          if [ -n "$bad" ]; then
+            echo "Unexpected non-system dynamic libraries: $bad" >&2
+            exit 1
+          fi
+          if [ "${{ matrix.target }}" = "aarch64-apple-darwin" ]; then
+            codesign --verify --strict "$bin"
+          fi
+          otool -l "$bin" | grep -A 3 LC_BUILD_VERSION || true
+
+      - name: Verify binary compatibility (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = "target\${{ matrix.target }}\release\md2cfl.exe"
+          $deps = dumpbin /dependents $bin | Out-String
+          Write-Host $deps
+          if ($deps -match '(?i)(VCRUNTIME|MSVCP)\d*') {
+            throw "Unexpected dynamic VC++ runtime dependency in $bin"
+          }
+
+      - name: Run offline smoke test on release binary
+        if: matrix.smoke_test
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            bin="target/${{ matrix.target }}/release/md2cfl.exe"
+          else
+            bin="target/${{ matrix.target }}/release/md2cfl"
+          fi
+          extra=""
+          if [ "${{ matrix.no_default_features }}" = "true" ]; then
+            extra="--no-vega"
+          fi
+          ${{ matrix.python }} scripts/smoke-test.py --binary "$bin" $extra
+        shell: bash
+
+      - name: Package release archive and third-party notices
+        shell: bash
+        run: |
+          extra=""
+          if [ "${{ matrix.no_default_features }}" = "true" ]; then
+            extra="--no-default-features"
+          fi
+          ${{ matrix.python }} scripts/package-target.py \
+            --target "${{ matrix.target }}" \
+            --label "${{ matrix.label }}" \
+            --archive "${{ matrix.archive }}" \
+            $extra
+
+      - name: Upload release archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-${{ matrix.label }}
+          path: dist/md2cfl-*.${{ matrix.archive }}
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+
+      - name: Generate unified SHA256SUMS
+        run: |
+          cd dist
+          LC_ALL=C sha256sum md2cfl-* | sort -k2 > SHA256SUMS
+          cat SHA256SUMS
+          sha256sum -c SHA256SUMS
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: |
             dist/md2cfl-*.tar.gz
+            dist/md2cfl-*.zip
             dist/SHA256SUMS

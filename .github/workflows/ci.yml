@@ -5,6 +5,7 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,6 +34,8 @@ jobs:
         run: cargo clippy --locked --no-default-features --all-targets -- -D warnings
       - name: Test (default features)
         run: cargo test --locked
+      - name: Offline smoke test
+        run: python3 scripts/smoke-test.py --binary target/debug/md2cfl
 
   check-musl:
     name: Linux x86_64 (musl static, 9 engines)
@@ -48,3 +51,102 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Test (musl, no default features)
         run: cargo test --locked --no-default-features --target x86_64-unknown-linux-musl
+      - name: Build musl binary and run offline smoke test
+        run: |
+          cargo build --locked --no-default-features --target x86_64-unknown-linux-musl
+          python3 scripts/smoke-test.py --binary target/x86_64-unknown-linux-musl/debug/md2cfl --no-vega
+
+  check-macos:
+    name: macOS (Intel x86_64 + Apple Silicon arm64, 13 engines)
+    runs-on: macos-15-intel
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: clippy
+          targets: x86_64-apple-darwin, aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy x86_64 (default & no-default features)
+        run: |
+          cargo clippy --locked --all-targets --target x86_64-apple-darwin -- -D warnings
+          cargo clippy --locked --no-default-features --all-targets --target x86_64-apple-darwin -- -D warnings
+      - name: Test x86_64 natively (default features)
+        run: cargo test --locked --target x86_64-apple-darwin
+      - name: Verify x86_64 linkage, offline smoke test, and packaging
+        run: |
+          bin="target/x86_64-apple-darwin/debug/md2cfl"
+          lipo -archs "$bin" | grep -qx "x86_64"
+          otool -L "$bin"
+          bad=$(otool -L "$bin" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/usr/lib/|/System/Library/)' || true)
+          if [ -n "$bad" ]; then
+            echo "Unexpected non-system dynamic libraries: $bad" >&2
+            exit 1
+          fi
+          python3 scripts/smoke-test.py --binary "$bin"
+          python3 scripts/package-target.py \
+            --target x86_64-apple-darwin \
+            --label macos-x86_64 \
+            --archive tar.gz \
+            --binary "$bin" \
+            --out-dir target/dist-smoke
+      - name: Build & verify Apple Silicon (aarch64-apple-darwin)
+        run: |
+          cargo clippy --locked --all-targets --target aarch64-apple-darwin -- -D warnings
+          cargo build --locked --target aarch64-apple-darwin
+          bin="target/aarch64-apple-darwin/debug/md2cfl"
+          lipo -archs "$bin" | grep -qx "arm64"
+          otool -L "$bin"
+          bad=$(otool -L "$bin" | tail -n +2 | awk '{print $1}' | grep -Ev '^(/usr/lib/|/System/Library/)' || true)
+          if [ -n "$bad" ]; then
+            echo "Unexpected non-system dynamic libraries: $bad" >&2
+            exit 1
+          fi
+          codesign --verify --strict "$bin"
+          python3 scripts/package-target.py \
+            --target aarch64-apple-darwin \
+            --label macos-aarch64 \
+            --archive tar.gz \
+            --binary "$bin" \
+            --out-dir target/dist-smoke
+
+  check-windows:
+    name: Windows x86_64 (MSVC static CRT, 13 engines)
+    runs-on: windows-latest
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: clippy
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy (default features)
+        run: cargo clippy --locked --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Clippy (no default features)
+        run: cargo clippy --locked --no-default-features --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+      - name: Test (default features)
+        run: cargo test --locked --target x86_64-pc-windows-msvc
+      - name: Verify static CRT and offline smoke test
+        shell: pwsh
+        run: |
+          $bin = "target\x86_64-pc-windows-msvc\debug\md2cfl.exe"
+          $deps = dumpbin /dependents $bin | Out-String
+          Write-Host $deps
+          if ($deps -match '(?i)(VCRUNTIME|MSVCP)\d*') {
+            throw "Unexpected dynamic VC++ runtime dependency in $bin"
+          }
+          python scripts/smoke-test.py --binary $bin
+          python scripts/package-target.py `
+            --target x86_64-pc-windows-msvc `
+            --label windows-x86_64-msvc `
+            --archive zip `
+            --binary $bin `
+            --out-dir target/dist-smoke

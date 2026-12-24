@@ -161,6 +161,35 @@ impl Assets {
         }
     }
 
+    fn is_windows_reserved(stem: &str) -> bool {
+        let upper = stem.to_ascii_uppercase();
+        matches!(
+            upper.as_str(),
+            "CON"
+                | "PRN"
+                | "AUX"
+                | "NUL"
+                | "COM1"
+                | "COM2"
+                | "COM3"
+                | "COM4"
+                | "COM5"
+                | "COM6"
+                | "COM7"
+                | "COM8"
+                | "COM9"
+                | "LPT1"
+                | "LPT2"
+                | "LPT3"
+                | "LPT4"
+                | "LPT5"
+                | "LPT6"
+                | "LPT7"
+                | "LPT8"
+                | "LPT9"
+        )
+    }
+
     fn sanitize_name(name: &str) -> String {
         let cleaned: String = name
             .chars()
@@ -174,7 +203,11 @@ impl Assets {
             .collect();
         let trimmed = cleaned.trim_matches('.');
         if trimmed.is_empty() {
-            "file".into()
+            return "file".into();
+        }
+        let stem = trimmed.split('.').next().unwrap_or("");
+        if Self::is_windows_reserved(stem) {
+            format!("_{trimmed}")
         } else {
             trimmed.to_owned()
         }
@@ -266,7 +299,7 @@ impl Assets {
             return Err(Issue::new(
                 "RENDERER_UNAVAILABLE",
                 format!(
-                    "renderer '{kind}' is unavailable in this build (use the GNU build with the `vega` feature; kept source)"
+                    "renderer '{kind}' is unavailable in this build (use a full build compiled with the `vega` feature; kept source)"
                 ),
             ));
         }
@@ -351,15 +384,23 @@ impl Assets {
                 download(url, self.allow_private_net)?,
             )
         } else {
-            let path = match Url::parse(src) {
-                Ok(url) => url
-                    .to_file_path()
-                    .map_err(|_| invalid("unsupported URI scheme or path"))?,
-                Err(_) => self.base.join(
+            let path = if is_windows_drive_path(src) {
+                PathBuf::from(
                     percent_decode_str(src.split(['#', '?']).next().unwrap_or(""))
                         .decode_utf8_lossy()
                         .as_ref(),
-                ),
+                )
+            } else {
+                match Url::parse(src) {
+                    Ok(url) => url
+                        .to_file_path()
+                        .map_err(|_| invalid("unsupported URI scheme or path"))?,
+                    Err(_) => self.base.join(
+                        percent_decode_str(src.split(['#', '?']).next().unwrap_or(""))
+                            .decode_utf8_lossy()
+                            .as_ref(),
+                    ),
+                }
             };
             let name = path
                 .file_name()
@@ -434,6 +475,14 @@ impl Assets {
             remote: false,
         })
     }
+}
+
+fn is_windows_drive_path(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/')
 }
 
 fn is_disallowed_ipv4(ip: Ipv4Addr) -> bool {
@@ -617,5 +666,18 @@ mod tests {
                 .contains_key(&format!("attachments/{stem2}.png"))
         );
         assert!(assets.files.contains_key(&format!("originals/{stem2}.svg")));
+    }
+
+    #[test]
+    fn sanitizes_windows_reserved_device_names_and_detects_drive_paths() {
+        assert_eq!(Assets::sanitize_name("CON.png"), "_CON.png");
+        assert_eq!(Assets::sanitize_name("aux.svg"), "_aux.svg");
+        assert_eq!(Assets::sanitize_name("nul"), "_nul");
+        assert_eq!(Assets::sanitize_name("LPT1.tar.gz"), "_LPT1.tar.gz");
+        assert_eq!(Assets::sanitize_name("config.png"), "config.png");
+        assert!(is_windows_drive_path(r"C:\docs\img.png"));
+        assert!(is_windows_drive_path("D:/docs/img.png"));
+        assert!(!is_windows_drive_path("https://example.com/a.png"));
+        assert!(!is_windows_drive_path("file:///tmp/a.png"));
     }
 }

@@ -27,7 +27,7 @@
 
 ### 核心特色
 
-- **Linux x86_64 真正開箱即用**：提供 GNU 完整版（13 類引擎，相容 glibc >= 2.31）與 `musl` 純靜態版（9 類引擎，零動態函式庫相依，適合精簡容器）。
+- **Linux / macOS / Windows 真正開箱即用**：提供 Linux x86_64（GNU 13 引擎 glibc >= 2.31 與 `musl` 9 引擎純靜態版）、macOS（Apple Silicon M 系列與 Intel，13 引擎，macOS 11+）及 Windows x86_64（MSVC 靜態 CRT，13 引擎，免裝 VC++ 執行階段）預編譯單一檔案。
 - **官方規範全量驗證**：完整通過 **652 筆 CommonMark 0.31.2** 與 **677 筆 GFM 0.29-gfm** 官方語料結構驗證（`./scripts/test-specs.sh`）。
 - **預設安全縱深防禦**：
   - 每組唯一圖表／公式皆在隔離子行程中繪製（清除環境變數、私有暫存目錄、分離 stdout/stderr、120 秒逾時強制終止）。
@@ -40,18 +40,40 @@
 
 ## 快速開始
 
-### 1. 下載預編譯發行包（Linux x86_64）
+### 1. 下載預編譯發行包（Linux / macOS / Windows）
 
-從 [GitHub Releases](https://github.com/Mothanburg/md2cfl/releases) 下載 `SHA256SUMS` 與適用的壓縮包：
-- **GNU 完整版（`md2cfl-<version>-linux-x86_64-gnu.tar.gz`）**：需要 glibc >= 2.31，包含全部 **13 類繪製引擎**。
-- **musl 靜態版（`md2cfl-<version>-linux-x86_64-musl.tar.gz`）**：零動態函式庫相依，包含前 **9 類繪製引擎**（不含 Vega / Vega-Lite / GeoJSON / TopoJSON）。
+從 [GitHub Releases](https://github.com/Mothanburg/md2cfl/releases) 下載 `SHA256SUMS` 與對應平台發行包：
+
+| 平台 | 發行包 | 引擎數 | 執行環境需求 |
+| :--- | :--- | :---: | :--- |
+| **Linux x86_64 (GNU)** | `md2cfl-<version>-linux-x86_64-gnu.tar.gz` | 13 | glibc >= 2.31 |
+| **Linux x86_64 (musl)** | `md2cfl-<version>-linux-x86_64-musl.tar.gz` | 9 | 零動態函式庫相依（精簡／distroless 容器） |
+| **macOS Apple Silicon** | `md2cfl-<version>-macos-aarch64.tar.gz` | 13 | macOS 11+（M 系列晶片，僅相依系統函式庫） |
+| **macOS Intel** | `md2cfl-<version>-macos-x86_64.tar.gz` | 13 | macOS 11+（僅相依系統函式庫） |
+| **Windows x86_64** | `md2cfl-<version>-windows-x86_64-msvc.zip` | 13 | Windows 10/11（靜態連結 CRT，無須 VC++ 執行階段） |
+
+**Linux / macOS**：
 
 ```sh
-sha256sum --ignore-missing -c SHA256SUMS
-tar -xzf md2cfl-*-linux-x86_64-gnu.tar.gz
-cd md2cfl-*-linux-x86_64-gnu
+# Linux: sha256sum --ignore-missing -c SHA256SUMS
+# macOS: shasum -a 256 --ignore-missing -c SHA256SUMS
+tar -xzf md2cfl-*.tar.gz
+cd md2cfl-*
+# 僅 macOS（若經由瀏覽器下載觸發隔離屬性）：
+# xattr -d com.apple.quarantine ./md2cfl
 ./md2cfl --version
 ./md2cfl engines
+```
+
+**Windows (PowerShell)**：
+
+```powershell
+# 對照 SHA256SUMS 驗證雜湊
+Get-FileHash .\md2cfl-*-windows-x86_64-msvc.zip -Algorithm SHA256
+Expand-Archive .\md2cfl-*-windows-x86_64-msvc.zip -DestinationPath .
+cd .\md2cfl-*-windows-x86_64-msvc
+.\md2cfl.exe --version
+.\md2cfl.exe engines
 ```
 
 ### 2. 驗證並轉換文件
@@ -206,18 +228,18 @@ jq -n \
 
 | 圍欄標籤 | 實作引擎與範圍 | 發行版本 |
 | :--- | :--- | :---: |
-| `mermaid`, `mmd` | `merman`（流程圖、時序圖、類別圖、甘特圖等） | GNU & musl |
-| `math`, `tex`, `latex` | `mathra` 嚴格解析，內嵌 STIX Two Math + Noto Sans SC | GNU & musl |
-| `graphviz`, `dot` | `graphviz-pure` DOT 版面配置 | GNU & musl |
-| `d2` | `d2-rs` Dagre 版面配置（停用匯入與外部圖示） | GNU & musl |
-| `wavedrom` | 訊號時序圖（支援 JSON、JSON5、YAML） | GNU & musl |
-| `svg` | 獨立 SVG（停用腳本、動畫與外部資源） | GNU & musl |
-| `aafigure`, `svgbob` | `svgbob` 繪製 ASCII 圖 | GNU & musl |
-| `markmap` | 從標題與清單擷取心智圖並以 Graphviz 配置 | GNU & musl |
-| `plantuml`, `puml` | `puml` 類別圖、時序圖、狀態圖等（停用前處理匯入） | GNU & musl |
-| `vega` | 沙箱 QuickJS 內嵌 Vega 6.2.0 | 僅 GNU |
-| `vega-lite`, `vegalite` | 沙箱 QuickJS 內嵌 Vega-Lite 6.4.1 | 僅 GNU |
-| `geojson`, `topojson` | 透過內嵌 Vega 之 Mercator 投影（含單點回退） | 僅 GNU |
+| `mermaid`, `mmd` | `merman`（流程圖、時序圖、類別圖、甘特圖等） | 全平台版本 |
+| `math`, `tex`, `latex` | `mathra` 嚴格解析，內嵌 STIX Two Math + Noto Sans SC | 全平台版本 |
+| `graphviz`, `dot` | `graphviz-pure` DOT 版面配置 | 全平台版本 |
+| `d2` | `d2-rs` Dagre 版面配置（停用匯入與外部圖示） | 全平台版本 |
+| `wavedrom` | 訊號時序圖（支援 JSON、JSON5、YAML） | 全平台版本 |
+| `svg` | 獨立 SVG（停用腳本、動畫與外部資源） | 全平台版本 |
+| `aafigure`, `svgbob` | `svgbob` 繪製 ASCII 圖 | 全平台版本 |
+| `markmap` | 從標題與清單擷取心智圖並以 Graphviz 配置 | 全平台版本 |
+| `plantuml`, `puml` | `puml` 類別圖、時序圖、狀態圖等（停用前處理匯入） | 全平台版本 |
+| `vega` | 沙箱 QuickJS 內嵌 Vega 6.2.0 | 完整版（Linux GNU / macOS / Windows） |
+| `vega-lite`, `vegalite` | 沙箱 QuickJS 內嵌 Vega-Lite 6.4.1 | 完整版（Linux GNU / macOS / Windows） |
+| `geojson`, `topojson` | 透過內嵌 Vega 之 Mercator 投影（含單點回退） | 完整版（Linux GNU / macOS / Windows） |
 
 ---
 
@@ -238,14 +260,20 @@ jq -n \
 
 ## 從原始碼建置
 
-需要 Linux x86_64、Rust（由 `rust-toolchain.toml` 鎖定）、`gcc` 及 `musl-gcc`（建置靜態版）：
+需要 Rust（由 `rust-toolchain.toml` 鎖定）及對應平台的 C 編譯器（Linux：`gcc` 與選用 `musl-gcc`；macOS：Xcode Command Line Tools；Windows：Visual Studio 2022 C++ Build Tools）：
 
 ```sh
-cargo build --release --locked --target x86_64-unknown-linux-gnu
-cargo build --release --locked --no-default-features --target x86_64-unknown-linux-musl
+cargo build --release --locked
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
+```
+
+在 Linux 上亦可建置並測試純靜態 `musl` 版本（9 類引擎）：
+
+```sh
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --locked --no-default-features --target x86_64-unknown-linux-musl
 cargo test --locked --no-default-features --target x86_64-unknown-linux-musl
 ```
 
