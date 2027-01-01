@@ -354,9 +354,9 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 
 [[package]]
 name = "comrak"
-version = "1.4.0"
+version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc179d5a9febc067dc026c37f750662d63cafa8f35ebe6ff797acb44d38e195f"
+checksum = "8e6484107100ad2b2417501607585a2d04951264a7b10a68804ef6b018511192"
 dependencies = [
  "caseless",
  "entities",
@@ -364,7 +364,6 @@ dependencies = [
  "memchr-n",
  "phf 0.14.0",
  "phf_codegen 0.14.0",
- "rustc-hash 2.1.5",
  "smallvec",
  "typed-arena",
 ]
@@ -1559,9 +1558,9 @@ dependencies = [
 
 [[package]]
 name = "json5"
-version = "1.3.8"
+version = "1.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c1d229cedc4e210dd2e2a6cdc59e36ce28e7338fb69367d0d2566e26de7d599"
+checksum = "0d1672679379015593bb4adffc62d139851f65db627fafc8eb140efef83cfab6"
 dependencies = [
  "serde",
  "ucd-trie",
@@ -1680,7 +1679,7 @@ dependencies = [
  "graphviz-pure-parser",
  "graphviz-pure-render",
  "image",
- "json5 1.3.8",
+ "json5 1.3.9",
  "mathra",
  "merman",
  "percent-encoding",
@@ -1875,7 +1874,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f7987def51401fee249e78eda936c84696bab30775c89e65c947404c4e4638d9"
 dependencies = [
  "granit-parser",
- "json5 1.3.8",
+ "json5 1.3.9",
  "merman-model",
  "serde",
  "serde_json",
